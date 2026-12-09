@@ -1,68 +1,70 @@
-# Design (write before your first AI prompt)
+# Design
 
-Date: 4/12/2026
+Date: 9/12/2026
 
-1. Group Setup
-Group Number: 6
-Dataset: #4 - NYC Restaurants - Food Ordering & Delivery
-Group Parameters: N = 4, AGG = mean, P = 30%, Q4 twist = repeat
-Distinction Challenge: D1 - Composable query API
+## 1. Group Setup
 
-2. Q1-Q4 Column Choices
-Q1 (Top 4): entity = restaurant_name, metric = cost_of_the_order, agg = sum
-Groups accepted rows by restaurant_name, sums cost_of_the_order, sorts descending (ties equal at 2 decimal places ordered by name ascending), and outputs the top 4 as rank|name|value.
-Q2 (Mean per group): group = cuisine_type, value = cost_of_the_order
-Groups accepted rows by cuisine_type, calculates the mean of cost_of_the_order, and sorts by key ascending (key|value).
-Q3 (Top 30% + condition): entity = restaurant_name, attr1 = cost_of_the_order, attr2 = delivery_time, op = <, threshold = mean
-For each restaurant, computes a1 = mean(cost_of_the_order) and a2 = mean(delivery_time). Sorts by a1 descending (ties at 2 dp by name ascending), takes the top k = ceil(30/100 * number of restaurants), and keeps those where a2 < mean(a2 over all restaurants) (name|a1|a2).
-Q4 (Repeat rate): entity = customer_id, period = day_of_the_week, value = cost_of_the_order (unused by the repeat twist)
-Computes the percentage of distinct customer_id values that appear in more than one distinct day_of_the_week (Weekday and Weekend), printed as one line: repeat_rate|value.
-Note on rating ("Not given"): We ignore rating in Q1-Q4 and parse it as Option[Int] ("Not given" -> None, "3"-"5" -> Some(n)). Out of 1,898 rows, 736 (38.8%) have "Not given". Treating "Not given" as a parse error would drop almost 40% of valid orders, and using rating in Q1-Q4 would exclude unrated orders and skew the results. Keeping it as Option[Int] preserves all valid rows while Q1-Q4 run on complete numeric columns.
+- Group Number: 6
+- Dataset: #4 - NYC Restaurants - Food Ordering & Delivery
+- Group Parameters: N = 4, AGG = mean, P = 30%, Q4 twist = repeat
+- Distinction Challenge: D1 - Composable query API
 
-3. Packages & Dependency Direction
-a2.model: Holds the immutable domain types (Order, DataQualitySummary, ParseError ADT, and AnalysisResult types) with no dependencies on other packages.
-a2.io: Reads the CSV file, parses each line into Either[ParseError, Order], checks for duplicate order_ids, and returns the accepted Vector[Order] plus a DataQualitySummary.
-a2.analysis: Contains the Analysis trait, generic aggregation and ranking helpers, Q1-Q4 implementations, and the D1 Query[-A, +B] API. Imports only a2.model.
-a2.report: Formats DataQualitySummary and AnalysisResult values into the required pipe-delimited output (rank|name|value, key|value, name|a1|a2, repeat_rate|value). Imports only a2.model.
-a2.Main: Wires the layers together by loading data through a2.io, running Q1-Q4 (and the D1 query pipelines) through a2.analysis, and printing output through a2.report.
+## 2. Q1-Q4 Column Choices
 
-Layer rule: a2.analysis imports nothing from a2.io or a2.report.
+- Q1 (Top 4): `entity = restaurant_name`, `metric = cost_of_the_order`, `agg = sum`
+  - Groups accepted rows by `restaurant_name`, sums `cost_of_the_order`, sorts by value descending (ties equal at 2 decimal places ordered by name ascending), and outputs the first 4 as `rank|name|value`. Ranks are 1-based positions (1 to 4) in the sorted list, so tied values receive consecutive ranks.
+- Q2 (Mean per group): `group = cuisine_type`, `value = cost_of_the_order`
+  - Groups accepted rows by `cuisine_type`, computes the mean of `cost_of_the_order`, and sorts by key ascending (`key|value`).
+- Q3 (Top 30% + condition): `entity = restaurant_name`, `attr1 = cost_of_the_order`, `attr2 = delivery_time`, `op = <`, `threshold = mean`
+  - For each restaurant, computes `a1 = mean(cost_of_the_order)` and `a2 = mean(delivery_time)`. Computes `meanA2` as the unweighted mean of those per-entity `a2` values across ALL entities (not the mean across all individual rows, since restaurants have different order counts). Sorts entities by `a1` descending (ties at 2 dp by name ascending), takes the top `k = ceil(30 / 100 * entityCount)`, and keeps those where `a2 < meanA2` (`name|a1|a2`).
+- Q4 (Repeat rate): `entity = customer_id`, `period = day_of_the_week`, `value = cost_of_the_order` (unused by the repeat twist)
+  - Computes the percentage of distinct `customer_id` values appearing in more than one distinct `day_of_the_week` (`Weekday` and `Weekend`), printed as one line: `repeat_rate|value`.
+- Note on `rating` ("Not given"): We ignore `rating` completely (it is not named in `submission.json`). In our dataset file, 736 of 1,898 rows (38.8%) have `"Not given"`. Ignoring `rating` avoids dropping nearly 40% of valid orders or skewing metrics toward rated orders, and ensures unrated rows are never rejected or printed as a non-standard data-quality line.
 
-4. Data Model & ParseError ADT (a2.model)
+## 3. Packages & Dependency Direction
 
-Row case class: Order
+- `a2.model`: Defines the immutable domain types (`Order`, `DataQualitySummary`, `ParseError` ADT, Scala 3 `enum ParseErrorKind`, `ReportCell` / `ReportSection`), plus the single shared 2-decimal rounding helper `Rounding.round2dp` so analysis tie-breaking and report printing always agree. Imports nothing from other packages.
+- `a2.io`: Reads the CSV file safely with `scala.util.Using`, parses RFC 4180 records (handling commas, `""` escaped quotes, and embedded line breaks inside quoted fields) while skipping blank lines, validates each record into `Either[ParseError, Order]`, checks for exact whole-record duplicates against earlier accepted records, and returns `(Vector[Order], DataQualitySummary)`.
+- `a2.analysis`: Contains the `Analysis[R]` trait, generic helpers with context bounds, the Q1-Q4 implementations, and the D1 `Query[-A, +B]` API. Does no string or number formatting and imports only `a2.model`.
+- `a2.report`: Owns all text and number formatting. Prints `DataQualitySummary` (`read`, `accepted`, `rejected`, and one line per error kind iterating over `ParseErrorKind.values`) and renders any `ReportSection` with `== <id> ==` headers and pipe-delimited lines using `Rounding.round2dp` for `Decimal` cells. Imports only `a2.model`.
+- `a2.Main`: Wires the layers together by loading records via `a2.io`, executing the `List[Analysis[?]]` (where Q1-Q3 run directly through the D1 `Query` API so no extra D1 block is printed to stdout), and printing only the five required sections via `a2.report`.
 
-orderId: Int
-customerId: Int
-restaurantName: String
-cuisineType: String
-costOfOrder: Double
-dayOfWeek: String
-rating: Option[Int] ("Not given" -> None, numeric "3"-"5" -> Some(n))
-foodPrepTime: Int
-deliveryTime: Int
+Layer rule: `a2.analysis` imports nothing from `a2.io` or `a2.report`.
 
-Data-quality summary: DataQualitySummary
+## 4. Data Model & ParseError ADT (`a2.model`)
 
-Stores totalRows: Int, acceptedRows: Int, rejectedRows: Int, unratedOrders: Int (accepted rows where rating is None), duplicateCount: Int, and errorsByKind: Map[String, Int] (count per ParseError type).
+- Row case class: `Order`
+  Only stores the 6 columns named in `submission.json` so ignored columns (`order_id`, `rating`, `food_preparation_time`) are never validated and can never cause a row to be rejected. Entities and groups are text (`String`) and numeric columns are parsed as `Double` (so values like `24.0` for `delivery_time` pass):
+  - `customerId: String` (`customer_id`, text)
+  - `restaurantName: String` (`restaurant_name`, text)
+  - `cuisineType: String` (`cuisine_type`, text)
+  - `dayOfWeek: String` (`day_of_the_week`, text)
+  - `costOfOrder: Double` (`cost_of_the_order`, numeric)
+  - `deliveryTime: Double` (`delivery_time`, numeric)
 
-ParseError sealed trait: sealed trait ParseError (each case stores lineNumber: Int)
+- Shared rounding & report types:
+  - `Rounding.round2dp(value: Double): BigDecimal` - implemented via Scala's `BigDecimal(value).setScale(2, BigDecimal.RoundingMode.HALF_UP)` (not Java's `new java.math.BigDecimal(value)`), matching standard `"%.2f"` rounding (e.g. `1.005` -> `1.01`). Used both for Q1/Q3 tie-break keys in `a2.analysis` and for printing `Decimal` cells in `a2.report`.
+  - `ReportCell` (`Text(value: String)`, `Count(value: Int)`, `Decimal(value: Double)`) and `ReportSection(id: String, rows: Vector[Vector[ReportCell]])` - `id` is strictly `"Q1"`, `"Q2"`, `"Q3"`, or `"Q4"` so `a2.report` builds the exact `== Q1 ==` to `== Q4 ==` headers while keeping all formatting out of `a2.analysis`.
 
-WrongColumnCount(lineNumber: Int, expected: Int, actual: Int) - row does not have 9 columns.
-MissingField(lineNumber: Int, fieldName: String) - a required text field (restaurant_name, cuisine_type, day_of_the_week) is empty or blank.
-InvalidNumber(lineNumber: Int, fieldName: String, rawValue: String) - a numeric field (order_id, customer_id, cost_of_the_order, food_preparation_time, delivery_time, or a non-"Not given" rating) fails to parse or is out of valid bounds (e.g. negative cost/time).
-DuplicateOrderId(lineNumber: Int, orderId: Int) - an order_id was already seen on an earlier accepted row.
+- Data-quality summary: `DataQualitySummary`
+  - Stores `read: Int` (non-blank data records read after header), `accepted: Int`, `rejected: Int`, and `errorsByKind: Map[ParseErrorKind, Int]`, where `ParseErrorKind` is a Scala 3 `enum` declared in order (`WrongColumnCount`, `MissingField`, `BadNumber`, `DuplicateRecord`). In `a2.report`, error lines iterate over `ParseErrorKind.values` for deterministic output rather than arbitrary `Map` iteration order, and no extra counts (such as unrated orders) are printed.
 
-5. Polymorphism Plan
+- `ParseError` sealed trait: `sealed trait ParseError` (each case stores `recordNumber: Int` - the 1-based non-blank data record index after the header, since quoted fields can span multiple physical file lines - and `def kind: ParseErrorKind`):
+  - `WrongColumnCount(recordNumber: Int, expected: Int, actual: Int)` - record's parsed field count does not match the header's column count.
+  - `MissingField(recordNumber: Int, fieldName: String)` - any of the 6 columns named in `submission.json` (`restaurant_name`, `cuisine_type`, `day_of_the_week`, `customer_id`, `cost_of_the_order`, `delivery_time`) is empty after `trim`. Checked before numeric parsing so empty numeric cells report `MissingField` rather than `BadNumber`.
+  - `BadNumber(recordNumber: Int, fieldName: String, rawValue: String)` - either of the 2 numeric columns (`cost_of_the_order`, `delivery_time`) fails `raw.trim.toDoubleOption.filter(_.isFinite)`. No extra domain-bound checks (such as negative values or integer-only delivery times) are applied.
+  - `DuplicateRecord(recordNumber: Int)` - the record's whole raw text is identical to an earlier accepted record (rejected records are not added to the seen set).
 
-Subtype polymorphism: Define trait Analysis in a2.analysis with def id: String, def title: String, and def run(orders: Seq[Order]): AnalysisResult. Q1 (TopNAnalysis), Q2 (GroupMeanAnalysis), Q3 (TopPercentConditionAnalysis), and Q4 (RepeatRateAnalysis) each extend Analysis, so Main can keep them in a List[Analysis] and run/format all four uniformly without switching on concrete types.
+## 5. Polymorphism Plan
 
-Parametric polymorphism: Write generic helpers in a2.analysis.Stats:
+- Subtype polymorphism: Define `trait Analysis[R]` in `a2.analysis` with `def id: String` (strictly `"Q1"`..`"Q4"`), `def run(orders: Seq[Order]): R`, and `def toRows(result: R): Vector[Vector[ReportCell]]`, plus a concrete `def execute(orders: Seq[Order]): ReportSection = ReportSection(id, toRows(run(orders)))`. Q1 (`TopNAnalysis` returning `Vector[RankedRow]`), Q2 (`GroupMeanAnalysis` returning `Vector[(String, Double)]`), Q3 (`TopPercentConditionAnalysis` returning `Vector[EntityMetrics]`), and Q4 (`RepeatRateAnalysis` returning `Double`) each extend `Analysis[R]` and return raw typed `ReportCell` values (no string formatting in `a2.analysis`). `Main` holds them in `List[Analysis[?]]` and `a2.report` renders any `ReportSection` generically, so adding a fifth analysis requires only one new file and one list entry in `Main` with no edits to `a2.model` or `a2.report`.
 
-groupAggregate[A, K, V](items: Seq[A])(key: A => K)(agg: Seq[A] => V): Map[K, V] - reused by Q1, Q2, Q3, and Q4 (grouping orders by restaurant, cuisine, or customer to compute sums, means, mean pairs, or distinct period sets).
-takeTopN[A](items: Seq[A], n: Int)(metric: A => Double, name: A => String): Vector[A] and takeTopPercent[A](items: Seq[A], percent: Double)(metric: A => Double, name: A => String): Vector[A] - sorts descending by metric rounded to 2 dp with ties broken by name ascending; reused by Q1 (N = 4) and Q3 (k = ceil(0.30 * entities)).
-meanOf[A](items: Seq[A])(extract: A => Double): Double - reused by Q2 (mean order cost per cuisine) and Q3 (per-restaurant a1, a2, and the mean of a2 across all entities).
+- Parametric polymorphism: Write generic helpers in `a2.analysis.Stats` with sensible context bounds:
+  - `topN[A, K: Ordering](items: Seq[A], n: Int)(sortKey: A => K): Vector[A]` and `topPercent[A, K: Ordering](items: Seq[A], percent: Double)(sortKey: A => K): Vector[A]` (delegating to `topN` with `math.ceil(percent / 100.0 * items.size).toInt`) - the `K: Ordering` context bound constrains the sort key to any orderable type (e.g. `(-Rounding.round2dp(value), name)` for 2-dp descending with ascending name tie-break); reused by Q1 (`N = 4`) and Q3 (`P = 30%`).
+  - `sumBy[A, N: Numeric](items: Seq[A])(extract: A => N): N` and `meanBy[A, N: Numeric](items: Seq[A])(extract: A => N): Double` - the `N: Numeric` context bound constrains extracted metrics to numeric types supporting addition and conversion to `Double`; reused by Q1 (`sumBy`), Q2 (`meanBy`), and Q3 (`meanBy` for per-entity `a1`, per-entity `a2`, and the all-entity `meanA2`).
+  - `groupAggregate[A, K, V](items: Seq[A])(key: A => K)(agg: Seq[A] => V): Map[K, V]` - reused by Q1, Q2, and Q3 (via the `Query.groupAggregate` base query delegating to `Stats.groupAggregate`) as well as Q4 directly (grouping by `customerId` to count distinct periods).
 
-6. Distinction Challenge (D1)
+## 6. Distinction Challenge (D1)
 
+`Query[-A, +B]` lives in `a2.analysis` (importing only `a2.model`) and represents a composable collection transform `def run(input: Seq[A]): Seq[B]`, with core combinators `map[C](f: B => C): Query[A, C]`, `filter(p: B => Boolean): Query[A, B]`, and `andThen[C](next: Query[B, C]): Query[A, C]`, alongside base query factories on `object Query`: `groupAggregate[A, K, V](key: A => K)(agg: Seq[A] => V): Query[A, (K, V)]` (always returning `(K, V)` pairs by delegating to `Stats.groupAggregate`), `sortBy`, `topN`, `topPercent`, and `attachContext[A, C](compute: Seq[A] => C): Query[A, (A, C)]`. Q1 chains `Query.groupAggregate(_.restaurantName)(os => sumBy(os)(_.costOfOrder))` -> `andThen(Query.topN(4)(2dpKey))`, and Q2 chains `Query.groupAggregate(_.cuisineType)(os => meanBy(os)(_.costOfOrder))` -> `andThen(Query.sortBy(_._1))`. For Q3, `Query.groupAggregate(_.restaurantName)(os => (meanBy(os)(_.costOfOrder), meanBy(os)(_.deliveryTime)))` -> `map { case (name, (a1, a2)) => EntityMetrics(name, a1, a2) }` -> `andThen(Query.attachContext(es => meanBy(es)(_.a2)))` attaches the all-entity `meanA2` to every restaurant before slicing, then chains `andThen(Query.topPercent(30.0)(2dpKey))` -> `filter { case (e, meanA2) => e.a2 < meanA2 }` -> `map(_._1)` so `filter` evaluates each item cleanly one at a time.
 Query[-A, +B] lives in a2.analysis (importing only a2.model) and wraps a composable collection transformation def run(input: Seq[A]): Seq[B]. Its map[C](f: B => C): Query[A, C], filter(p: B => Boolean): Query[A, B], and andThen[C](next: Query[B, C]): Query[A, C] methods respect -A, +B variance so smaller query steps can be chained cleanly. Q1-Q3 are re-expressed as composed pipelines: Q1 chains groupBy(_.restaurantName) -> map (sum cost) -> andThen(topN2dp(4)), Q2 chains groupBy(_.cuisineType) -> map (mean cost) -> andThen(sortByKeyAsc), and Q3 chains groupBy(_.restaurantName) -> map (per-restaurant a1 and a2) -> andThen (compute all-entity mean of a2, sort by a1 descending with 2 dp tie-break, take top ceil(0.30 * n)) -> filter (a2 < meanA2).

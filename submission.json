@@ -1,10 +1,27 @@
 {
-  "group": 0,
-  "dataset": 0,
-  "distinction": "none",
-  "numericColumns": ["ColumnA", "ColumnB"],
-  "q1": { "entity": "EntityColumn", "metric": "ColumnA", "agg": "sum" },
-  "q2": { "group": "CategoryColumn", "value": "ColumnA" },
-  "q3": { "entity": "EntityColumn", "attr1": "ColumnA", "attr2": "ColumnB", "op": "<", "threshold": "mean" },
-  "q4": { "entity": "EntityColumn", "period": "PeriodColumn", "value": "ColumnA" }
+  "group": 6,
+  "dataset": 4,
+  "distinction": "D1",
+  "numericColumns": ["cost_of_the_order", "delivery_time"],
+  "q1": {
+    "entity": "restaurant_name",
+    "metric": "cost_of_the_order",
+    "agg": "sum"
+  },
+  "q2": {
+    "group": "cuisine_type",
+    "value": "cost_of_the_order"
+  },
+  "q3": {
+    "entity": "restaurant_name",
+    "attr1": "cost_of_the_order",
+    "attr2": "delivery_time",
+    "op": "<",
+    "threshold": "mean"
+  },
+  "q4": {
+    "entity": "customer_id",
+    "period": "day_of_the_week",
+    "value": "cost_of_the_order"
+  }
 }

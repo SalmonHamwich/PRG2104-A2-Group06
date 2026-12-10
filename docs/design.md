@@ -1,6 +1,6 @@
 # Design
 
-Date: 9/12/2026
+Date: 10/12/2026
 
 ## 1. Group Setup
 
@@ -43,17 +43,17 @@ Layer rule: `a2.analysis` imports nothing from `a2.io` or `a2.report`.
   - `deliveryTime: Double` (`delivery_time`, numeric)
 
 - Shared rounding & report types:
-  - `Rounding.round2dp(value: Double): BigDecimal` - implemented via Scala's `BigDecimal(value).setScale(2, BigDecimal.RoundingMode.HALF_UP)` (not Java's `new java.math.BigDecimal(value)`), matching standard `"%.2f"` rounding (e.g. `1.005` -> `1.01`). Used both for Q1/Q3 tie-break keys in `a2.analysis` and for printing `Decimal` cells in `a2.report`.
+  - `Rounding.round2dp(value: Double): BigDecimal` (in its own `Rounding.scala`) - implemented via Scala's `BigDecimal(value).setScale(2, BigDecimal.RoundingMode.HALF_UP)` (not Java's `new java.math.BigDecimal(value)`), matching standard `"%.2f"` rounding (e.g. `1.005` -> `1.01`), and safely returning `0.00` for non-finite inputs (`NaN` / `Infinity`) so empty-dataset edge cases can never throw. Used both for Q1/Q3 tie-break keys in `a2.analysis` and for printing `Decimal` cells in `a2.report`.
   - `ReportCell` (`Text(value: String)`, `Count(value: Int)`, `Decimal(value: Double)`) and `ReportSection(id: String, rows: Vector[Vector[ReportCell]])` - `id` is strictly `"Q1"`, `"Q2"`, `"Q3"`, or `"Q4"` so `a2.report` builds the exact `== Q1 ==` to `== Q4 ==` headers while keeping all formatting out of `a2.analysis`.
 
 - Data-quality summary: `DataQualitySummary`
-  - Stores `read: Int` (non-blank data records read after header), `accepted: Int`, `rejected: Int`, and `errorsByKind: Map[ParseErrorKind, Int]`, where `ParseErrorKind` is a Scala 3 `enum` declared in order (`WrongColumnCount`, `MissingField`, `BadNumber`, `DuplicateRecord`). In `a2.report`, error lines iterate over `ParseErrorKind.values` for deterministic output rather than arbitrary `Map` iteration order, and no extra counts (such as unrated orders) are printed.
+  - Stores only `accepted: Int` and `errorsByKind: Map[ParseErrorKind, Int]`, and derives `def rejected: Int = errorsByKind.values.sum` and `def read: Int = accepted + rejected` as methods so `accepted + rejected == read` and `rejected == errorsByKind.values.sum` hold by construction. `ParseErrorKind` is a Scala 3 `enum` declared in order (`WrongColumnCount`, `MissingField`, `BadNumber`, `DuplicateRecord`). In `a2.report`, error lines iterate over `ParseErrorKind.values` for deterministic output rather than arbitrary `Map` iteration order, and no extra counts (such as unrated orders) are printed.
 
-- `ParseError` sealed trait: `sealed trait ParseError` (each case stores `recordNumber: Int` - the 1-based non-blank data record index after the header, since quoted fields can span multiple physical file lines - and `def kind: ParseErrorKind`):
-  - `WrongColumnCount(recordNumber: Int, expected: Int, actual: Int)` - record's parsed field count does not match the header's column count.
-  - `MissingField(recordNumber: Int, fieldName: String)` - any of the 6 columns named in `submission.json` (`restaurant_name`, `cuisine_type`, `day_of_the_week`, `customer_id`, `cost_of_the_order`, `delivery_time`) is empty after `trim`. Checked before numeric parsing so empty numeric cells report `MissingField` rather than `BadNumber`.
-  - `BadNumber(recordNumber: Int, fieldName: String, rawValue: String)` - either of the 2 numeric columns (`cost_of_the_order`, `delivery_time`) fails `raw.trim.toDoubleOption.filter(_.isFinite)`. No extra domain-bound checks (such as negative values or integer-only delivery times) are applied.
-  - `DuplicateRecord(recordNumber: Int)` - the record's whole raw text is identical to an earlier accepted record (rejected records are not added to the seen set).
+- `ParseError` sealed trait: `sealed trait ParseError` (each case is scoped inside `object ParseError` and stores `recordNumber: Int` - the 1-based non-blank data record index after the header, since quoted fields can span multiple physical file lines - and `def kind: ParseErrorKind`):
+  - `ParseError.WrongColumnCount(recordNumber: Int, expected: Int, actual: Int)` - record's parsed field count does not match the header's column count.
+  - `ParseError.MissingField(recordNumber: Int, fieldName: String)` - any column named in `submission.json` (`restaurant_name`, `cuisine_type`, `day_of_the_week`, `customer_id`, `cost_of_the_order`, `delivery_time`) is empty after `trim`. Checked before numeric parsing so empty numeric cells report `MissingField` rather than `BadNumber`.
+  - `ParseError.BadNumber(recordNumber: Int, fieldName: String, rawValue: String)` - any column listed in `numericColumns` (`cost_of_the_order`, `delivery_time`) fails `raw.trim.toDoubleOption.filter(_.isFinite)`. No extra domain-bound checks (such as negative values or integer-only delivery times) are applied.
+  - `ParseError.DuplicateRecord(recordNumber: Int)` - the record's whole raw text is identical to an earlier accepted record (rejected records are not added to the seen set).
 
 ## 5. Polymorphism Plan
 
@@ -67,4 +67,3 @@ Layer rule: `a2.analysis` imports nothing from `a2.io` or `a2.report`.
 ## 6. Distinction Challenge (D1)
 
 `Query[-A, +B]` lives in `a2.analysis` (importing only `a2.model`) and represents a composable collection transform `def run(input: Seq[A]): Seq[B]`, with core combinators `map[C](f: B => C): Query[A, C]`, `filter(p: B => Boolean): Query[A, B]`, and `andThen[C](next: Query[B, C]): Query[A, C]`, alongside base query factories on `object Query`: `groupAggregate[A, K, V](key: A => K)(agg: Seq[A] => V): Query[A, (K, V)]` (always returning `(K, V)` pairs by delegating to `Stats.groupAggregate`), `sortBy`, `topN`, `topPercent`, and `attachContext[A, C](compute: Seq[A] => C): Query[A, (A, C)]`. Q1 chains `Query.groupAggregate(_.restaurantName)(os => sumBy(os)(_.costOfOrder))` -> `andThen(Query.topN(4)(2dpKey))`, and Q2 chains `Query.groupAggregate(_.cuisineType)(os => meanBy(os)(_.costOfOrder))` -> `andThen(Query.sortBy(_._1))`. For Q3, `Query.groupAggregate(_.restaurantName)(os => (meanBy(os)(_.costOfOrder), meanBy(os)(_.deliveryTime)))` -> `map { case (name, (a1, a2)) => EntityMetrics(name, a1, a2) }` -> `andThen(Query.attachContext(es => meanBy(es)(_.a2)))` attaches the all-entity `meanA2` to every restaurant before slicing, then chains `andThen(Query.topPercent(30.0)(2dpKey))` -> `filter { case (e, meanA2) => e.a2 < meanA2 }` -> `map(_._1)` so `filter` evaluates each item cleanly one at a time.
-Query[-A, +B] lives in a2.analysis (importing only a2.model) and wraps a composable collection transformation def run(input: Seq[A]): Seq[B]. Its map[C](f: B => C): Query[A, C], filter(p: B => Boolean): Query[A, B], and andThen[C](next: Query[B, C]): Query[A, C] methods respect -A, +B variance so smaller query steps can be chained cleanly. Q1-Q3 are re-expressed as composed pipelines: Q1 chains groupBy(_.restaurantName) -> map (sum cost) -> andThen(topN2dp(4)), Q2 chains groupBy(_.cuisineType) -> map (mean cost) -> andThen(sortByKeyAsc), and Q3 chains groupBy(_.restaurantName) -> map (per-restaurant a1 and a2) -> andThen (compute all-entity mean of a2, sort by a1 descending with 2 dp tie-break, take top ceil(0.30 * n)) -> filter (a2 < meanA2).

@@ -3,6 +3,8 @@ package a2.analysis
 import a2.model.{Order, ReportCell, ReportSection}
 
 /** An analysis that computes a typed result and converts it into report rows. */
+
+// ai-assisted: #1 (E)
 trait Analysis[R]:
   /** The identifier used in the report section header. */
   def id: String

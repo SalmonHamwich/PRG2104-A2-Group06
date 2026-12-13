@@ -9,9 +9,11 @@ import a2.model.ReportCell.{Count, Decimal, Text}
  * 4.When totals are equal at two decimal places, sort those restaurants by name.
  * 5.Keep up to four restaurants and give them ranks starting at 1. */
 
+// ai-assisted: #14 (R)
 /** A restaurant's one-based rank, name, and total order cost for Q1. */
 final case class RankedRow(rank: Int, name: String, value: BigDecimal)
 
+// ai-assisted: #1 (E)
 /** Q1 ranks restaurants by total order cost and returns up to four. */
 object TopNAnalysis extends Analysis[Vector[RankedRow]]:
   private val RestaurantLimit = 4
@@ -19,6 +21,7 @@ object TopNAnalysis extends Analysis[Vector[RankedRow]]:
   /** The Q1 report section identifier. */
   override val id: String = "Q1"
 
+  // ai-assisted: #6 (E)
   private val query =
     Query.groupAggregate((order: Order) => order.restaurantName) { orders =>
       // Convert each accepted price to decimal before adding it to the restaurant total.
@@ -28,7 +31,8 @@ object TopNAnalysis extends Analysis[Vector[RankedRow]]:
         case (name, total) => (Rounding.round2dp(total), name)
       }(using Ordering.Tuple2(Ordering.BigDecimal.reverse, Ordering.String))
     )
-
+    
+  // ai-assisted: #6 (E)
   /** Returns the ranked restaurants, breaking ties at two decimal places by name. */
   override def run(orders: Seq[Order]): Vector[RankedRow] = {
     query.run(orders).iterator.zipWithIndex.map { case ((name, value), index) =>
@@ -42,7 +46,7 @@ object TopNAnalysis extends Analysis[Vector[RankedRow]]:
       5. .toVector collects those ranked rows.
       */
   }
-
+  // ai-assisted: #14 (R)
   /** Converts the result into rank, restaurant name, and total cost cells. */
   /** FORMAT: Count(rank) | Text(name) | Decimal(total) */
   override def toRows(result: Vector[RankedRow]): Vector[Vector[ReportCell]] =

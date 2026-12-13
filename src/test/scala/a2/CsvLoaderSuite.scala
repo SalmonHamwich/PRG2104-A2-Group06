@@ -4,6 +4,7 @@ import a2.io.CsvLoader
 import a2.model.{DataQualitySummary, Order, ParseErrorKind}
 
 class CsvLoaderSuite extends munit.FunSuite:
+  // ai-assisted: #13 (T)
   private val fixture = "src/test/resources/fixtures/loader-mixed.csv"
 
   test("reads reordered columns, quoted commas, escaped quotes and embedded newlines") {

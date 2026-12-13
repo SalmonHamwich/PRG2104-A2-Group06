@@ -4,6 +4,7 @@ import java.math.{BigDecimal as JBigDecimal, MathContext, RoundingMode}
 
 /** Generic grouping, aggregation, and ranking operations for immutable sequences. */
 object Stats:
+  // ai-assisted: #2 (E)
   /** Returns up to `n` items in ascending sort-key order. */
   def topN[A, K: Ordering](items: Seq[A], n: Int)(sortKey: A => K): Vector[A] =
     // 1. Return an empty vector immediately if zero or fewer items were requested.
@@ -32,6 +33,7 @@ object Stats:
     }
     BigDecimal(total)
 
+  // ai-assisted: #3 (E)
   /** Averages the extracted values as a `Double`, returning `0.0` for an empty input. */
   def meanBy[A, N: Numeric](items: Seq[A])(extract: A => N): Double =
     val numeric = summon[Numeric[N]]
@@ -87,7 +89,8 @@ object Stats:
       }
       // 3. Divide the sum of the fractions by the number of restaurants.
       DecimalMean(sum, common * means.size)
-
+      
+  // ai-assisted: #4 (E)
   /** Groups items by key and computes one aggregate for each group. */
   def groupAggregate[A, K, V](items: Seq[A])(key: A => K)(agg: Seq[A] => V): Map[K, V] =
     // 1. Use key to group items with the same key value.

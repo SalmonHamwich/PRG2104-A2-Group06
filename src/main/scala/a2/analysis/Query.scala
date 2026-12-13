@@ -2,23 +2,27 @@ package a2.analysis
 /** Composed queries for Distinct Challenges (connects Q1-Q3) */
 
 /** A composable transformation from a sequence of `A` values to a sequence of `B` values. */
+// ai-assisted: #8 (E)
 trait Query[-A, +B]:
   // Calling run supplies the input sequence. Each concrete query defines how to produce its output.
   /** Applies the query to the given input. */
   def run(input: Seq[A]): Seq[B]
 
+  // ai-assisted: #5 (E)
   /** Transforms each output value in order. */
   def map[C](f: B => C): Query[A, C] =
     // 1. input => builds a new query. Its body runs when that query receives input.
     // 2. Run the current query first, then apply f to each output value.
     input => run(input).map(f)
 
+  // ai-assisted: #5 (E)
   /** Keeps the output values that satisfy the predicate, preserving their order. */
   def filter(p: B => Boolean): Query[A, B] =
     // 1. Run the current query to obtain its output values.
     // 2. Test each value with p and keep the ones that return true, in their original order.
     input => run(input).filter(p)
 
+  // ai-assisted: #5 (E)
   /** Passes the output of this query to the next query as its input. */
   def andThen[C](next: Query[B, C]): Query[A, C] =
     // 1. Evaluate the inner run(input) to get the current query’s entire result sequence.

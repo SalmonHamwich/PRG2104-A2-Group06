@@ -36,6 +36,7 @@ class QuerySuite extends munit.FunSuite:
     assertEquals(query.run(Vector(1, 4, 9, 2)), Seq((9, 4.0), (4, 4.0)))
   }
 
+  // ai-assisted: #8 (E)
   test("a query accepting any parse error can accept only missing-field errors") {
     val recordNumbers: Query[ParseError, Int] = errors => errors.map(_.recordNumber)
     val missingFieldNumbers: Query[MissingField, Int] = recordNumbers
@@ -43,7 +44,7 @@ class QuerySuite extends munit.FunSuite:
     // The query projects the record number, which is 7 in the supplied error.
     assertEquals(missingFieldNumbers.run(List(MissingField(7, "customer_id"))), Seq(7))
   }
-
+  // ai-assisted: #8 (E)
   test("a query returning missing-field errors can return parse errors by covariance") {
     val fieldErrors: Query[MissingField, MissingField] = errors => errors
     val parseErrors: Query[MissingField, ParseError] = fieldErrors

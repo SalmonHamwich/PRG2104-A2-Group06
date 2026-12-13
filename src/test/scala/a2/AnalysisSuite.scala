@@ -83,6 +83,7 @@ class AnalysisSuite extends munit.FunSuite:
     // 1e-12 allowed difference between the two numbers
   }
 
+  // ai-assisted: #7 (E)
   // Q3: Checks rounding up, the all-restaurant threshold and filtering.
   // order(restaurant, cost, delivery)
   test("Q3 rounds the cutoff up and uses the unweighted threshold across all restaurants") {
@@ -103,6 +104,7 @@ class AnalysisSuite extends munit.FunSuite:
     )
   }
 
+  // ai-assisted: #7 (E)
   test("Q3 excludes delivery time equal to the threshold without filling the vacant place") {
     val orders = List(
       order("First", 30.0, 20.0), order("Second", 20.0, 10.0), order("Third", 10.0, 30.0)

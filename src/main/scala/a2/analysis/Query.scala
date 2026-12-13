@@ -1,5 +1,5 @@
 package a2.analysis
-/** Composed queries for Distinct Challenges (connects Q1-Q3) */
+// Composed queries for Distinct Challenges (connects Q1-Q3) 
 
 /** A composable transformation from a sequence of `A` values to a sequence of `B` values. */
 // ai-assisted: #8 (E)

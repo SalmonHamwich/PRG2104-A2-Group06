@@ -1,0 +1,52 @@
+package a2.analysis
+
+import a2.model.{Order, ReportCell, Rounding}
+import a2.model.ReportCell.{Count, Decimal, Text}
+/** COMPLETE FLOW:
+ * 1.Group accepted orders by restaurant.
+ * 2.Add each restaurant’s order costs.
+ * 3.Sort restaurants by total, highest first.
+ * 4.When totals are equal at two decimal places, sort those restaurants by name.
+ * 5.Keep up to four restaurants and give them ranks starting at 1. */
+
+/** A restaurant's one-based rank, name, and total order cost for Q1. */
+final case class RankedRow(rank: Int, name: String, value: BigDecimal)
+
+/** Q1 ranks restaurants by total order cost and returns up to four. */
+object TopNAnalysis extends Analysis[Vector[RankedRow]]:
+  private val RestaurantLimit = 4
+
+  /** The Q1 report section identifier. */
+  override val id: String = "Q1"
+
+  private val query =
+    Query.groupAggregate((order: Order) => order.restaurantName) { orders =>
+      // Convert each accepted price to decimal before adding it to the restaurant total.
+      Stats.decimalSumBy(orders)(_.costOfOrder)
+    }.andThen(
+      Query.topN[(String, BigDecimal), (BigDecimal, String)](RestaurantLimit) {
+        case (name, total) => (Rounding.round2dp(total), name)
+      }(using Ordering.Tuple2(Ordering.BigDecimal.reverse, Ordering.String))
+    )
+
+  /** Returns the ranked restaurants, breaking ties at two decimal places by name. */
+  override def run(orders: Seq[Order]): Vector[RankedRow] = {
+    query.run(orders).iterator.zipWithIndex.map { case ((name, value), index) =>
+      RankedRow(index + 1, name, value)
+    }.toVector
+    /**
+     *1. query.run(orders) calculates totals, sorts and keeps up to four restaurants.
+      2. .iterator allows those results to be processed one at a time.
+      3. .zipWithIndex pairs each result with its position, starting at 0.
+      4. .map converts each pair into a RankedRow.
+      5. .toVector collects those ranked rows.
+      */
+  }
+
+  /** Converts the result into rank, restaurant name, and total cost cells. */
+  /** FORMAT: Count(rank) | Text(name) | Decimal(total) */
+  override def toRows(result: Vector[RankedRow]): Vector[Vector[ReportCell]] =
+    // 1. Visit each RankedRow in rank order.
+    // 2. Build one inner vector with cells for its rank, restaurant name, and original total.
+    // 3. The outer vector contains one report row per restaurant.
+    result.map(row => Vector(Count(row.rank), Text(row.name), Decimal(row.value)))

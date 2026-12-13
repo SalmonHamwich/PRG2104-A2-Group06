@@ -1,0 +1,12 @@
+restaurant_name,cost_of_the_order,delivery_time,cuisine_type,day_of_the_week,customer_id,rating
+"Cafe, ""East""
+Annex",10,15,Italian,Weekday,1,Not given
+
+"Cafe, ""East""
+Annex",10,15,Italian,Weekday,1,Not given
+Fern,5,30,Korean,Weekend,2,
+Fern,5,30,Korean,Weekend,2,4
+Short,5,30
+Missing,,25,Korean,Weekend,3,
+Bad,NaN,25,Korean,Weekend,3,
+Bad,NaN,25,Korean,Weekend,3,

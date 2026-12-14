@@ -4,8 +4,14 @@ package a2.model
 object Rounding:
 
   // ai-assisted: #14 (R)
-  /** Rounds an exact decimal or a floating-point metric to cents using HALF_UP.
-    * Non-finite floating-point metrics retain the report fallback of 0.00.
+  /** Rounds a `Double` or `BigDecimal` to 2 decimal places using Scala `BigDecimal.apply` and `HALF_UP`.
+    *
+    * Non-finite `Double` values (`NaN`, `Infinity`) return `0.00` instead of throwing.
+    * Shared by `a2.analysis` (for Q1/Q3 tie-break keys) and `a2.report` (for printing
+    * `ReportCell.Decimal` values) so tie comparisons and printed outputs always agree.
+    *
+    * @param value numeric value to round (`BigDecimal` for exact sums, `Double` for means and rates)
+    * @return scale-2 `BigDecimal` rounded half-up, or `0.00` for non-finite `Double` inputs
     */
   def round2dp(value: Double | BigDecimal): BigDecimal = value match
     case decimal: BigDecimal => decimal.setScale(2, BigDecimal.RoundingMode.HALF_UP)

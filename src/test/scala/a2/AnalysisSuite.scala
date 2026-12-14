@@ -24,7 +24,12 @@ class AnalysisSuite extends munit.FunSuite:
       order("Aster", 34.003)
     )
 
-    // Juniper totals 28 + 20 = 48. Aster and Basil both round to 34.00, so Aster takes rank 4.
+    // Totals and 2-dp sort keys:
+    // Juniper: 28 + 20 = 48.0 -> 48.00 (rank 1)
+    // Cobalt:  42.0           -> 42.00 (rank 2)
+    // Orchard: 36.0           -> 36.00 (rank 3)
+    // Aster:   34.003         -> 34.00 (ties Basil at 34.00; Aster < Basil -> rank 4)
+    // Basil:   34.004         -> 34.00 (dropped at cutoff)
     assertEquals(
       TopNAnalysis.run(orders),
       Vector(
@@ -78,7 +83,7 @@ class AnalysisSuite extends munit.FunSuite:
     // Italian precedes Korean. The means are (4 + 9 + 9) / 3 and (5 + 10) / 2.
     // Each item in results is tuple (cuisineName, meanCost)
     assertEquals(results.map(_._1), Vector("Italian", "Korean")) // Check cuisine name and order
-    assertEqualsDouble(results(0)._2, 22.0 / 3, 1e-12)  // Italian
+    assertEqualsDouble(results(0)._2, 22.0 / 3, 1e-12) // Italian
     assertEqualsDouble(results(1)._2, 7.5, 1e-12) // Korean
     // 1e-12 allowed difference between the two numbers
   }
@@ -96,8 +101,10 @@ class AnalysisSuite extends munit.FunSuite:
       order("Elm", 10.25, 15.0)
     ) ++ Vector.fill(5)(order("Dahlia", 5.0, 70.0))
 
-    // ceil(0.30 × 7) = 3. The threshold is (12 + 30 + 24 + 20 + 21 + 15 + 70) / 7.
-    // Juniper and Orchard are below it, Cobalt is above it, and Aster falls outside the top three.
+    // ceil(0.30 × 7) = 3 (top 3: Juniper, Cobalt, Orchard).
+    // Unweighted threshold across all 7 restaurants: (12 + 30 + 24 + 20 + 21 + 15 + 70) / 7 = 192 / 7 ≈ 27.43.
+    // A weighted mean (Dahlia × 5) would be 472 / 11 ≈ 42.91 and wrongly keep Cobalt.
+    // Juniper (12.0) and Orchard (24.0) are below 27.43, Cobalt (30.0) is above it, and Aster falls outside the top three.
     assertEquals(
       TopPercentConditionAnalysis.run(orders),
       Vector(EntityMetrics("Juniper", 48.0, 12.0), EntityMetrics("Orchard", 36.0, 24.0))
@@ -131,6 +138,7 @@ class AnalysisSuite extends munit.FunSuite:
       Vector(EntityMetrics("Juniper", 40.0, 10.0), EntityMetrics("Aster", 30.0, 10.0))
     )
   }
+
   // Checks the percentage of distinct customers who ordered in more than one distinct day category
   test("Q4 counts distinct customers with multiple distinct day categories") {
     val orders = List(
@@ -147,8 +155,7 @@ class AnalysisSuite extends munit.FunSuite:
       ReportSection("Q4", Vector(Vector(Text("repeat_rate"), Decimal(100.0 / 3))))
     )
   }
-  
-  // Checks empty input
+
   test("Main runs Q1 through Q4 in report order on the same accepted orders") {
     val orders = Vector(
       order("Fern", 10.0, 10.0, customer = "1"),
@@ -156,8 +163,8 @@ class AnalysisSuite extends munit.FunSuite:
       order("Basil", 5.0, 30.0, cuisine = "Korean", customer = "2")
     )
 
-    // Q1 totals are 10 + 20 and 5. Q2 means are 30 / 2 and 5 / 1.
-    // Q3 keeps the top ceil(0.30 × 2) = 1 restaurant. Fern's delivery time is below (10 + 30) / 2.
+    // Q1 totals are 10 + 20 = 30 and 5. Q2 means are 30 / 2 = 15 and 5 / 1 = 5.
+    // Q3 keeps the top ceil(0.30 × 2) = 1 restaurant. Fern's delivery time (10) is below (10 + 30) / 2 = 20.
     // Q4 counts one customer in both periods out of two customers, giving 50%.
     assertEquals(
       Main.sectionsFor(orders),
@@ -176,6 +183,7 @@ class AnalysisSuite extends munit.FunSuite:
     )
   }
 
+  // Checks empty input
   test("all four analyses execute polymorphically on empty input") {
     // No orders means no groups or ranked rows. Q4 emits its defined zero-customer percentage.
     assertEquals(

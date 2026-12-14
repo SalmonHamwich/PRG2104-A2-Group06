@@ -7,7 +7,12 @@ import scala.util.Using
 /** Loads the columns used by the restaurant analyses and counts rejected CSV records. */
 object CsvLoader:
   private val required = Vector(
-    "customer_id", "restaurant_name", "cuisine_type", "day_of_the_week", "cost_of_the_order", "delivery_time"
+    "customer_id",
+    "restaurant_name",
+    "cuisine_type",
+    "day_of_the_week",
+    "cost_of_the_order",
+    "delivery_time"
   )
 
   private final case class Record(raw: String, fields: Vector[String])
@@ -42,6 +47,13 @@ object CsvLoader:
             current.appendChar(other)
           case (QuoteState.InQuotes, '"') =>
             current.copy(rawChars = ch :: current.rawChars, quoteState = QuoteState.QuoteInQuotes)
+          // Store a line break inside quotes as "\n" even when the file uses "\r\n" (Windows), so values don't depend on line endings.
+          case (QuoteState.InQuotes, '\n') =>
+            current.fieldChars match
+              case '\r' :: rest =>
+                current.copy(fieldChars = '\n' :: rest, rawChars = '\n' :: current.rawChars)
+              case _ =>
+                current.appendChar('\n')
           case (QuoteState.InQuotes, other) =>
             current.appendChar(other)
           case (QuoteState.QuoteInQuotes, '"') =>

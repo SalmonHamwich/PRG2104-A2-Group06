@@ -3,7 +3,7 @@ package a2.analysis
 /** Generic grouping, aggregation, and ranking operations for immutable sequences. */
 object Stats:
   // ai-assisted: #2 (E)
-  /** Returns up to `n` items in ascending sort-key order. */
+  /** Returns up to n items in ascending sort-key order. */
   def topN[A, K: Ordering](items: Seq[A], n: Int)(sortKey: A => K): Vector[A] =
     // 1. Return an empty vector immediately if zero or fewer items were requested.
     // 2. Otherwise, sort by the key for each item, take up to n items, and collect them in a vector.
@@ -26,12 +26,14 @@ object Stats:
     items.foldLeft(numeric.zero)((acc, item) => numeric.plus(acc, extract(item)))
 
   // ai-assisted: #3 (E)
-  /** Averages the extracted values as a `Double`, returning `0.0` for an empty input. */
+  /** Averages the extracted values as a Double, returning 0.0 for an empty input. */
   def meanBy[A, N: Numeric](items: Seq[A])(extract: A => N): Double =
+    val numeric = summon[Numeric[N]]
     // 1. Guard empty inputs so we never divide 0.0 by 0 and produce NaN.
-    // 2. Reuse sumBy to total the extracted values, convert to Double, and divide by item count.
+    // 2. Convert each extracted value to Double before summing so Int totals cannot overflow.
+    // 3. Reuse sumBy in Double and divide by the item count.
     if items.isEmpty then 0.0
-    else summon[Numeric[N]].toDouble(sumBy(items)(extract)) / items.size
+    else sumBy(items)(item => numeric.toDouble(extract(item))) / items.size
 
   // ai-assisted: #4 (E)
   /** Groups items by key and computes one aggregate for each group. */

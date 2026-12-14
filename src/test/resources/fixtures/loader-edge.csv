@@ -1,0 +1,7 @@
+order_id,customer_id,restaurant_name,cuisine_type,cost_of_the_order,day_of_the_week,delivery_time
+   
+101,501,Bubby's ,American,24.25,Weekend,28.0
+102,502,CafÌ© China,Chinese,15.57,Weekday,23
+103,503,Extra Cols,Italian,12.00,Weekday,20,bonus1,bonus2
+104,504,   ,Mexican,14.50,Weekend,22
+105,505,Bad Delivery,Thai,18.00,Weekend,Infinity

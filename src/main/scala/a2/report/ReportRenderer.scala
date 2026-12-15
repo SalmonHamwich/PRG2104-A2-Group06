@@ -4,7 +4,11 @@ import a2.model.{DataQualitySummary, ParseErrorKind, ReportCell, ReportSection, 
 
 /** Prints the data-quality summary and ordered analysis sections to standard output. */
 object ReportRenderer:
-  /** Prints the counts first, followed by each section's header and pipe-delimited rows. */
+  /** Prints the counts first, followed by each section's header and pipe-delimited rows.
+    *
+    * @param summary  accepted count and rejection counts by kind
+    * @param sections Q1–Q4 sections, printed in the given order
+    */
   def printReport(summary: DataQualitySummary, sections: Seq[ReportSection]): Unit =
     println("== DATA QUALITY ==")
     println(s"read|${summary.read}")

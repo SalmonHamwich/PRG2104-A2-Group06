@@ -139,6 +139,33 @@ class AnalysisSuite extends munit.FunSuite:
     )
   }
 
+  test("Q3 keeps Alpha at the cutoff across all permutations of identical order costs") {
+    val alphaCosts = Vector(8.85, 10.59, 11.62, 23.56)
+    val bravo = Vector(8.85, 10.59, 23.56, 11.62).map(cost => order("Bravo", cost, 15.0))
+    val charlie = Vector(order("Charlie", 5.0, 35.0))
+
+    // ceil(0.30 × 3) = 1. Both Alpha and Bravo average (8.85 + 10.59 + 11.62 + 23.56) / 4 = 54.62 / 4 = 13.655 -> 13.66.
+    // Threshold is (15 + 15 + 35) / 3 = 65 / 3 ≈ 21.67; Alpha's delivery (15.0) is below it and Alpha beats Bravo by name.
+    for perm <- alphaCosts.permutations do
+      val alpha = perm.map(cost => order("Alpha", cost, 15.0))
+      assertEquals(
+        TopPercentConditionAnalysis.run(bravo ++ charlie ++ alpha),
+        Vector(EntityMetrics("Alpha", 13.655, 15.0))
+      )
+  }
+
+  test("Q3 excludes identical fractional delivery averages equal to the threshold") {
+    val deliveryTimes = Vector(21.0, 21.0, 22.0, 22.0, 22.0)
+    val orders =
+      deliveryTimes.map(d => order("Alpha", 30.0, d)) ++
+        deliveryTimes.map(d => order("Bravo", 20.0, d)) ++
+        deliveryTimes.map(d => order("Charlie", 10.0, d))
+
+    // Every restaurant averages (21 + 21 + 22 + 22 + 22) / 5 = 108 / 5 = 21.6 minutes.
+    // The unweighted threshold across all 3 restaurants is also 21.6, so no restaurant satisfies a2 < 21.6.
+    assertEquals(TopPercentConditionAnalysis.run(orders), Vector.empty[EntityMetrics])
+  }
+
   // Checks the percentage of distinct customers who ordered in more than one distinct day category
   test("Q4 counts distinct customers with multiple distinct day categories") {
     val orders = List(

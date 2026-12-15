@@ -4,7 +4,7 @@ import a2.io.CsvLoader
 import a2.analysis.{RepeatRateAnalysis, TopNAnalysis, RankedRow, GroupMeanAnalysis, TopPercentConditionAnalysis, EntityMetrics}
 
 class FixtureAnalysisSuite extends munit.FunSuite:
-  // ai-assisted: #13 (T)
+  // ai-assisted: #16 (T)
   private val fixture = "src/test/resources/fixtures/analysis.csv"
 
   test("Q1 ranks the top four restaurants from a CSV fixture") {

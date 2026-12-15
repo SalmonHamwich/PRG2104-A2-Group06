@@ -8,8 +8,13 @@ enum ReportCell:
   /** Integer count or rank value (e.g. Q1 rank `1` to `4`). */
   case Count(value: Int)
 
-  /** Floating-point metric formatted to 2 decimal places by `a2.report` via `Rounding.round2dp`. */
-  case Decimal(value: Double)
+  // ai-assisted: #14 (R)
+  /** Numeric metric formatted to 2 decimal places by `a2.report` via `Rounding.round2dp`.
+    *
+    * Uses `BigDecimal` for exact sums (Q1 totals, so ties do not depend on row order)
+    * and `Double` for means and rates.
+    */
+  case Decimal(value: Double | BigDecimal)
 
 /** Structured output of a single analysis, ready for generic rendering by `a2.report`.
   *

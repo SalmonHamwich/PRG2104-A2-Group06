@@ -1,0 +1,55 @@
+== DATA QUALITY ==
+read|1898
+accepted|1898
+rejected|0
+WrongColumnCount|0
+MissingField|0
+BadNumber|0
+DuplicateRecord|0
+== Q1 ==
+1|Shake Shack|3579.53
+2|The Meatball Shop|2145.21
+3|Blue Ribbon Sushi|1903.95
+4|Blue Ribbon Fried Chicken|1662.29
+== Q2 ==
+American|16.32
+Chinese|16.31
+French|19.79
+Indian|16.92
+Italian|16.42
+Japanese|16.30
+Korean|14.00
+Mediterranean|15.47
+Mexican|16.93
+Middle Eastern|18.82
+Southern|19.30
+Spanish|18.99
+Thai|19.21
+Vietnamese|12.88
+== Q3 ==
+Kambi Ramen House|32.93|19.00
+Bhatti Indian Grill|31.12|22.50
+Lucky Strike|29.25|21.00
+Rohm Thai|29.10|23.00
+Klong|29.05|24.00
+Socarrat Paella Bar|25.22|20.00
+Byblos Restaurant|24.74|18.00
+Bistango|23.04|20.00
+Delicatessen|22.79|19.40
+Le Grainne Cafe|22.61|23.00
+Go! Go! Curry!|22.41|23.67
+DuMont Burger|21.95|23.00
+Chipotle Mexican Grill $1.99 Delivery|21.38|23.87
+Hill Country Fried Chicken|20.89|22.64
+Tarallucci e Vino Restaurant|20.35|24.00
+Dickson's Farmstand Meats|20.31|22.67
+CafÌ© China|19.90|23.67
+Westville Hudson|19.51|21.73
+Amma|19.17|21.50
+The Kati Roll Company|18.88|23.19
+Hangawi|18.75|21.00
+P.J. Clarke's|18.73|23.80
+El Parador Cafe|18.70|23.00
+Cafe Mogador|18.32|22.94
+== Q4 ==
+repeat_rate|17.00

@@ -18,6 +18,7 @@ object Stats:
     // 3. Pass that count and the same sort key to topN to select the items.
     topN(items, count)(sortKey)
 
+  // ai-assisted: #23 (R)
   /** Sums the extracted values with an immutable fold, returning the numeric type's zero for an empty input. */
   def sumBy[A, N: Numeric](items: Seq[A])(extract: A => N): N =
     val numeric = summon[Numeric[N]]
@@ -26,6 +27,7 @@ object Stats:
     items.foldLeft(numeric.zero)((acc, item) => numeric.plus(acc, extract(item)))
 
   // ai-assisted: #3 (E)
+  // ai-assisted: #23 (R)
   /** Averages the extracted values as a Double, returning 0.0 for an empty input. */
   def meanBy[A, N: Numeric](items: Seq[A])(extract: A => N): Double =
     val numeric = summon[Numeric[N]]
@@ -37,6 +39,7 @@ object Stats:
     if items.isEmpty then 0.0
     else
       val doubles = items.map(item => numeric.toDouble(extract(item)))
+      // ai-assisted: #30 (D)
       if doubles.forall(_.isFinite) then
         (sumBy(doubles)(BigDecimal(_)) / BigDecimal(doubles.size)).toDouble
       else

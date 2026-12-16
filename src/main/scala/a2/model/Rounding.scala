@@ -1,5 +1,6 @@
 package a2.model
 
+// ai-assisted: #20 (B)
 /** Shared 2-decimal rounding utility used across `a2.analysis` and `a2.report`. */
 object Rounding:
 

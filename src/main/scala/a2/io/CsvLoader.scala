@@ -17,6 +17,7 @@ object CsvLoader:
 
   private final case class Record(raw: String, fields: Vector[String])
 
+  // ai-assisted: #26 (B)
   private enum QuoteState:
     case Unquoted, InQuotes, QuoteInQuotes
 
@@ -47,6 +48,7 @@ object CsvLoader:
             current.appendChar(other)
           case (QuoteState.InQuotes, '"') =>
             current.copy(rawChars = ch :: current.rawChars, quoteState = QuoteState.QuoteInQuotes)
+          // ai-assisted: #28 (D)
           // Store a line break inside quotes as "\n" even when the file uses "\r\n" (Windows), so values don't depend on line endings.
           case (QuoteState.InQuotes, '\n') =>
             current.fieldChars match

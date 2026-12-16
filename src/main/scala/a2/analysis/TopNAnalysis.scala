@@ -22,6 +22,7 @@ object TopNAnalysis extends Analysis[Vector[RankedRow]]:
   /** The Q1 report section identifier. */
   override val id: String = "Q1"
 
+  // ai-assisted: #24 (R)
   // ai-assisted: #6 (E)
   private val query =
     Query.groupAggregate((order: Order) => order.restaurantName) { orders =>

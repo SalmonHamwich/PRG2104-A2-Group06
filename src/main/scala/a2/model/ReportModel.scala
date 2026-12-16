@@ -1,5 +1,6 @@
 package a2.model
 
+// ai-assisted: #20 (B)
 /** Typed cell value returned by analyses so all text and number formatting stays in `a2.report`. */
 enum ReportCell:
   /** Plain text value (e.g. entity name, cuisine key, or label). */

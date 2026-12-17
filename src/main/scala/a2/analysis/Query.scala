@@ -1,8 +1,8 @@
 package a2.analysis
 // Composed queries for Distinct Challenges (connects Q1-Q3) 
 
-/** A composable transformation from a sequence of `A` values to a sequence of `B` values. */
 // ai-assisted: #8 (E)
+/** A composable transformation from a sequence of `A` values to a sequence of `B` values. */
 trait Query[-A, +B]:
   // Calling run supplies the input sequence. Each concrete query defines how to produce its output.
   /** Applies the query to the given input. */

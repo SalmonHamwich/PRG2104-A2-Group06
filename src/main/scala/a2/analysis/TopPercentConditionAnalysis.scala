@@ -27,6 +27,7 @@ object TopPercentConditionAnalysis extends Analysis[Vector[EntityMetrics]]:
   // 10. Convert the qualifying restaurants into report rows for Q3.
 
   // ai-assisted: #7 (E)
+  // ai-assisted: #25 (R)
   private val query =
     // Start the query by grouping and averaging:
     // 1. The key function reads each order's restaurantName.

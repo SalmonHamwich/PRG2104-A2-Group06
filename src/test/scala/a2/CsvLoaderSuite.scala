@@ -8,6 +8,7 @@ import java.nio.file.{Files, Path}
 class CsvLoaderSuite extends munit.FunSuite:
   // ai-assisted: #13 (T)
   private val mixedFixture = "src/test/resources/fixtures/loader-mixed.csv"
+  // ai-assisted: #29 (T)
   private val edgeFixture = "src/test/resources/fixtures/loader-edge.csv"
 
   private val tempCsv = FunFixture[Path](

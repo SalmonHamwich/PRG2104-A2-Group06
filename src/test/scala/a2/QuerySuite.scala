@@ -1,7 +1,7 @@
 package a2
 
 import a2.analysis.{Query, Stats}
-import a2.model.ParseError
+import a2.model.{ParseError, Rounding}
 import a2.model.ParseError.MissingField
 
 class QuerySuite extends munit.FunSuite:
@@ -91,4 +91,9 @@ class QuerySuite extends munit.FunSuite:
     // No items: sumBy starts from Int's zero, so 0. meanBy's empty check returns 0.0 instead of 0 / 0 = NaN.
     assertEquals(Stats.sumBy(List.empty[Int])(identity), 0)
     assertEquals(Stats.meanBy(List.empty[Double])(identity), 0.0)
+  }
+
+  test("generic means preserve exact decimal halfway values for HALF_UP rounding") {
+    // Real-data regression (Balthazar Boulangerie): (15.52 + 21.25) / 2 = 36.77 / 2 = 18.385 -> 18.39 (HALF_UP).
+    assertEquals(Rounding.round2dp(Stats.meanBy(List(15.52, 21.25))(identity)), BigDecimal("18.39"))
   }

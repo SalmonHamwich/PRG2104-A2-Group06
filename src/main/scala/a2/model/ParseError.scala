@@ -1,5 +1,6 @@
 package a2.model
 
+// ai-assisted: #20 (B)
 /** Categories of record-level parsing and validation errors.
   *
   * Declaration order defines the fixed, deterministic order used by `a2.report`

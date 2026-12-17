@@ -18,6 +18,7 @@ object Stats:
     // 3. Pass that count and the same sort key to topN to select the items.
     topN(items, count)(sortKey)
 
+  // ai-assisted: #23 (R)
   /** Sums the extracted values with an immutable fold, returning the numeric type's zero for an empty input. */
   def sumBy[A, N: Numeric](items: Seq[A])(extract: A => N): N =
     val numeric = summon[Numeric[N]]
@@ -26,14 +27,23 @@ object Stats:
     items.foldLeft(numeric.zero)((acc, item) => numeric.plus(acc, extract(item)))
 
   // ai-assisted: #3 (E)
+  // ai-assisted: #23 (R)
   /** Averages the extracted values as a Double, returning 0.0 for an empty input. */
   def meanBy[A, N: Numeric](items: Seq[A])(extract: A => N): Double =
     val numeric = summon[Numeric[N]]
     // 1. Guard empty inputs so we never divide 0.0 by 0 and produce NaN.
-    // 2. Convert each extracted value to Double before summing so Int totals cannot overflow.
-    // 3. Reuse sumBy in Double and divide by the item count.
+    // 2. Convert each extracted value to Double once so Int totals cannot overflow.
+    // 3. For finite values, sum in BigDecimal via sumBy and divide in decimal precision (Decimal128)
+    // so row order and binary float drift cannot skew 2-dp ties or equal-threshold comparisons.
+    // 4. For non-finite inputs (NaN/Infinity), fall back to Double using sumBy so standard Double semantics hold.
     if items.isEmpty then 0.0
-    else sumBy(items)(item => numeric.toDouble(extract(item))) / items.size
+    else
+      val doubles = items.map(item => numeric.toDouble(extract(item)))
+      // ai-assisted: #30 (D)
+      if doubles.forall(_.isFinite) then
+        (sumBy(doubles)(BigDecimal(_)) / BigDecimal(doubles.size)).toDouble
+      else
+        sumBy(doubles)(identity) / doubles.size
 
   // ai-assisted: #4 (E)
   /** Groups items by key and computes one aggregate for each group. */

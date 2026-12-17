@@ -1,5 +1,6 @@
 package a2.model
 
+// ai-assisted: #20 (B)
 /** A validated food delivery order containing only the six columns named in `submission.json`.
   *
   * Columns not referenced by `submission.json` (`order_id`, `rating`, `food_preparation_time`)

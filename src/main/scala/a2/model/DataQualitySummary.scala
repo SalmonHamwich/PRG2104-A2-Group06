@@ -1,5 +1,6 @@
 package a2.model
 
+// ai-assisted: #20 (B)
 /** Summary of CSV ingestion and validation outcomes.
   *
   * Only `accepted` and `errorsByKind` are stored so the invariants
